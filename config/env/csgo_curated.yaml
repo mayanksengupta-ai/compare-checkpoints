@@ -1,0 +1,7 @@
+train:
+  id: csgo_curated
+  size: [30, 56]
+num_actions: 51
+path_data_low_res: /workspace
+path_data_full_res: null
+keymap: csgo

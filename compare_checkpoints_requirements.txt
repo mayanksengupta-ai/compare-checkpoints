@@ -1,0 +1,15 @@
+# Requirements for compare_checkpoints.ipynb (Colab-compatible)
+# torch, torchvision, numpy, pillow, tqdm, huggingface-hub are intentionally
+# unpinned — Colab ships its own builds and overriding them causes ABI/API conflicts.
+
+google-cloud-storage
+gymnasium
+h5py
+hydra-core==1.3
+imageio>=2.33.0
+imageio-ffmpeg>=0.4.9
+lpips
+mlflow
+omegaconf>=2.3
+opencv-python
+torcheval

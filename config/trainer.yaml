@@ -1,0 +1,107 @@
+defaults:
+  - _self_
+  - env: csgo
+  - agent: csgo
+  - world_model_env: fast
+
+run_name: "train_${env.train.id}_${training.num_final_epochs}e_d${denoiser.training.batch_size}x${denoiser.training.grad_acc_steps}_u${upsampler.training.batch_size}x${upsampler.training.grad_acc_steps}"
+
+hydra:
+  job:
+    chdir: True
+  run:
+    dir: outputs/${run_name}
+
+mlflow:
+  tracking_uri: "http://10.128.15.204:5000"  # internal VPC IP — stays within GCP network, no external firewall exposure
+  experiment_name: worldmodels
+  run_name: null  # auto-generated from date if null
+  tags: {}
+
+initialization:
+  path_to_ckpt: null
+  load_denoiser: True
+  load_rew_end_model: True
+  load_actor_critic: True
+
+common:
+  devices: 0  # int, list of int, cpu, or all
+  seed: null
+  resume: False # do not modify, set by scripts/resume.sh only.
+
+checkpointing:
+  save_agent_every: 30
+  num_to_keep: 3  # number of checkpoints to keep, use null to disable
+
+collection:
+  train:
+    num_envs: 1
+    epsilon: 0.01
+    num_steps_total: 100000
+    first_epoch:
+      min: 5000
+      max: 10000  # null: no maximum
+      threshold_rew: 10
+    steps_per_epoch: 100
+  test:
+    num_envs: 1
+    num_episodes: 4
+    epsilon: 0.0
+    num_final_episodes: 100
+
+static_dataset:
+  path: ${env.path_data_low_res}
+  ignore_sample_weights: True
+
+training:
+  should: True
+  num_final_epochs: 600
+  cache_in_ram: False
+  num_workers_data_loaders: 4
+  model_free: False # if True, turn off world_model training and RL in imagination
+  compile_wm: False
+  mlflow_log_every_n_steps: 20  # log batch-level metrics to MLflow every N optimizer steps (0 = disable)
+
+evaluation:
+  should: True
+  every: 30
+
+denoiser:
+  training:
+    num_autoregressive_steps: 4
+    start_after_epochs: 0
+    steps_first_epoch: 400
+    steps_per_epoch: 400
+    sample_weights: null
+    batch_size: 32
+    grad_acc_steps: 4  # effective batch = 128
+    lr_warmup_steps: 100
+    max_grad_norm: 10.0
+
+  optimizer:
+    lr: 1e-4
+    weight_decay: 1e-2
+    eps: 1e-8
+  
+  sigma_distribution: # log normal distribution for sigma during training
+    _target_: models.diffusion.SigmaDistributionConfig
+    loc: -1.2
+    scale: 1.2
+    sigma_min: 2e-3
+    sigma_max: 20
+
+upsampler:
+  training:
+    num_autoregressive_steps: 1
+    start_after_epochs: 0
+    steps_first_epoch: 400
+    steps_per_epoch: 400
+    sample_weights: null
+    batch_size: 8   # effective batch = 32
+    grad_acc_steps: 4
+    lr_warmup_steps: 100
+    max_grad_norm: 10.0
+
+  optimizer: ${denoiser.optimizer}
+  sigma_distribution: ${denoiser.sigma_distribution}
+
